@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Stack Tower</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: linear-gradient(180deg, #0b1120 0%, #172554 55%, #1e1b4b 100%);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      touch-action: manipulation;
+      transition: background 0.5s ease;
+    }
+    #bg-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+      z-index: 0;
+    }
+    canvas { display: block; width: 100%; height: 100%; position: relative; z-index: 1; }
+
+    #top-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #shop-btn { cursor: pointer; color: #ffffff; }
+    #shop-btn:active { transform: scale(0.95); }
+
+    #ui {
+      position: absolute;
+      top: 64px;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    #score { font-size: 62px; font-weight: 800; line-height: 1; text-shadow: 0 4px 16px rgba(0,0,0,0.55); }
+    #best { font-size: 15px; color: #e2e8f0; margin-top: 6px; opacity: 0.95; text-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+    #toast {
+      position: absolute;
+      top: 152px;
+      width: 100%;
+      text-align: center;
+      font-size: 19px;
+      font-weight: 800;
+      color: #7dd3fc;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+      z-index: 6;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    }
+    #hint {
+      position: absolute;
+      bottom: 86px;
+      width: 100%;
+      text-align: center;
+      font-size: 16px;
+      color: #f8fafc;
+      pointer-events: none;
+      z-index: 5;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.7);
+    }
+
+    #music-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 96vw;
+      overflow-x: auto;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 7px 10px;
+      border-radius: 999px;
+      z-index: 10;
+    }
+    .m-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .m-btn.active { background: #38bdf8; color: #0f172a; }
+
+    #shop-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 18px;
+    }
+    #shop-modal.open { display: flex; }
+    .shop-card {
+      width: 100%;
+      max-width: 360px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    }
+    .shop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .shop-title { font-size: 18px; font-weight: 800; }
+    .close-btn {
+      background: rgba(255,255,255,0.1);
+      border: none;
+      color: #fff;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .upload-bg-btn {
+      width: 100%;
+      background: linear-gradient(90deg, #38bdf8, #818cf8);
+      color: #0f172a;
+      border: none;
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    #bg-file { display: none; }
+    #theme-list {
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .theme-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 14px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+    }
+    .theme-info { display: flex; align-items: center; gap: 10px; }
+    .theme-swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+    .theme-name { font-size: 14px; font-weight: 700; }
+    .theme-btn {
+      background: #f59e0b;
+      color: #0f172a;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .theme-btn.owned { background: rgba(255,255,255,0.16); color: #fff; }
+    .theme-btn.selected { background: #22c55e; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div id="bg-overlay"></div>
+
+  <div id="top-bar">
+    <div class="pill">⚡ УР. <span id="level">1</span></div>
+    <div class="pill">🪙 <span id="coins">0</span></div>
+    <button class="pill" id="shop-btn">🎨 Фоны</button>
+  </div>
+
+  <div id="ui">
+    <div id="score">0</div>
+    <div id="best">Рекорд: 0</div>
+  </div>
+  <div id="toast"></div>
+  <div id="hint">Тапни по экрану, чтобы начать</div>
+
+  <div id="music-bar">
+    <button class="m-btn active" data-track="off">🔇 Выкл</button>
+    <button class="m-btn" data-track="calm">🌙 Чилл</button>
+    <button class="m-btn" data-track="space">✨ Космос</button>
+    <button class="m-btn" data-track="beat">🔥 Бит</button>
+    <button class="m-btn" data-track="piano">🎹 Ноктюрн</button>
+    <button class="m-btn" id="upload-music-btn">📁 Свой трек</button>
+    <input type="file" id="music-file" accept="audio/*" style="display:none;">
+  </div>
+
+  <div id="shop-modal">
+    <div class="shop-card">
+      <div class="shop-header">
+        <div class="shop-title">🎨 Темы и обои</div>
+        <button class="close-btn" id="close-shop">✕</button>
+      </div>
+      <button class="upload-bg-btn" id="upload-bg-btn">🖼 Выбрать своё фото / арт</button>
+      <input type="file" id="bg-file" accept="image/*">
+      <div id="theme-list"></div>
+    </div>
+  </div>
+
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const levelEl = document.getElementById('level');
+    const coinsEl = document.getElementById('coins');
+    const hintEl = document.getElementById('hint');
+    const toastEl = document.getElementById('toast');
+    const musicBar = document.getElementById('music-bar');
+    const shopBtn = document.getElementById('shop-btn');
+    const shopModal = document.getElementById('shop-modal');
+    const closeShop = document.getElementById('close-shop');
+    const themeListEl = document.getElementById('theme-list');
+    const uploadBgBtn = document.getElementById('upload-bg-btn');
+    const bgFile = document.getElementById('bg-file');
+    const uploadMusicBtn = document.getElementById('upload-music-btn');
+    const musicFile = document.getElementById('music-file');
+    const customAudio = new Audio();
+    customAudio.loop = true;
+
+    const THEMES = [
+      { id: 'night', name: 'Ночь', price: 0, bg: 'linear-gradient(180deg, #0b1120 0%, #172554 55%, #1e1b4b 100%)' },
+      { id: 'sunset', name: 'Закат', price: 50, bg: 'linear-gradient(180deg, #1f1135 0%, #7c2d12 55%, #be185d 100%)' },
+      { id: 'sakura', name: 'Сакура', price: 80, bg: 'linear-gradient(180deg, #2e1065 0%, #831843 55%, #f472b6 100%)' },
+      { id: 'emerald', name: 'Изумруд', price: 100, bg: 'linear-gradient(180deg, #022c22 0%, #064e3b 55%, #0f172a 100%)' },
+      { id: 'ocean', name: 'Океан', price: 130, bg: 'linear-gradient(180deg, #082f49 0%, #0369a1 55%, #0f172a 100%)' },
+      { id: 'tokyo', name: 'Токио-ночь', price: 160, bg: 'linear-gradient(180deg, #09090b 0%, #1e1b4b 50%, #0284c7 100%)' },
+      { id: 'aurora', name: 'Северное сияние', price: 190, bg: 'linear-gradient(180deg, #020617 0%, #065f46 50%, #4c1d95 100%)' },
+      { id: 'neon', name: 'Неон', price: 220, bg: 'linear-gradient(180deg, #09090b 0%, #3b0764 55%, #0e7490 100%)' },
+      { id: 'crimson', name: 'Кровавая луна', price: 260, bg: 'linear-gradient(180deg, #0c0a09 0%, #450a0a 55%, #7f1d1d 100%)' },
+      { id: 'gold', name: 'Чёрное золото', price: 320, bg: 'linear-gradient(180deg, #09090b 0%, #27272a 55%, #854d0e 100%)' }
+    ];
+
+    let coins = Number(localStorage.getItem('stack_coins') || 0);
+    let ownedThemes = JSON.parse(localStorage.getItem('stack_owned_themes') || '["night"]');
+    let activeThemeId = localStorage.getItem('stack_active_theme') || 'night';
+    let customBgData = localStorage.getItem('stack_custom_bg') || '';
+
+    function saveProgress() {
+      localStorage.setItem('stack_coins', coins);
+      localStorage.setItem('stack_owned_themes', JSON.stringify(ownedThemes));
+      localStorage.setItem('stack_active_theme', activeThemeId);
+      coinsEl.textContent = coins;
+    }
+
+    function applyTheme(id) {
+      activeThemeId = id;
+      if (id === 'custom' && customBgData) {
+        document.body.style.backgroundImage = `url(${customBgData})`;
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundPosition = 'center';
+      } else {
+        const t = THEMES.find(x => x.id === id) || THEMES[0];
+        activeThemeId = t.id;
+        document.body.style.background = t.bg;
+      }
+      saveProgress();
+      renderShop();
+    }
+
+    function renderShop() {
+      themeListEl.innerHTML = '';
+      THEMES.forEach(t => {
+        const owned = ownedThemes.includes(t.id);
+        const selected = activeThemeId === t.id;
+        const row = document.createElement('div');
+        row.className = 'theme-item';
+        row.innerHTML = `
+          <div class="theme-info">
+            <div class="theme-swatch" style="background:${t.bg}"></div>
+            <div class="theme-name">${t.name}</div>
+          </div>
+        `;
+        const btn = document.createElement('button');
+        btn.className = 'theme-btn' + (selected ? ' selected' : owned ? ' owned' : '');
+        btn.textContent = selected ? 'Выбрано' : owned ? 'Выбрать' : `🪙 ${t.price}`;
+        btn.onclick = () => {
+          if (owned) {
+            applyTheme(t.id);
+          } else if (coins >= t.price) {
+            coins -= t.price;
+            ownedThemes.push(t.id);
+            applyTheme(t.id);
+            showToast(`Куплена тема «${t.name}»!`, '#4ade80');
+          } else {
+            showToast(`Не хватает ${t.price - coins} монет!`, '#fca5a5');
+          }
+        };
+        row.appendChild(btn);
+        themeListEl.appendChild(row);
+      });
+    }
+
+    uploadBgBtn.addEventListener('click', () => bgFile.click());
+    bgFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        customBgData = ev.target.result;
+        try { localStorage.setItem('stack_custom_bg', customBgData); } catch (_) {}
+        applyTheme('custom');
+        shopModal.classList.remove('open');
+        showToast('Свой фон установлен!', '#4ade80');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    applyTheme(activeThemeId);
+
+    shopBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      renderShop();
+      shopModal.classList.add('open');
+    });
+    closeShop.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      shopModal.classList.remove('open');
+    });
+    shopModal.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    let W, H, stars = [];
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 65; i++) {
+        stars.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: Math.random() * 1.8 + 0.5,
+          speed: Math.random() * 0.25 + 0.08,
+          alpha: Math.random() * 0.6 + 0.2
+        });
+      }
+    }
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      initStars();
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let audioCtx = null;
+    let musicTimer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playPlaceSound(isPerfect) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = isPerfect ? 'triangle' : 'sine';
+      const baseFreq = isPerfect ? 520 : 260 + Math.min(score * 8, 220);
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(isPerfect ? baseFreq * 1.5 : baseFreq * 0.65, now + 0.12);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isPerfect ? 0.22 : 0.1));
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    function stopMusic() {
+      if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+      customAudio.pause();
+    }
+
+    function startSynthMusic(type) {
+      ensureAudio();
+      stopMusic();
+      let step = 0;
+
+      if (type === 'calm' || type === 'space') {
+        const chords = type === 'calm'
+          ? [[261.6,329.6,392.0],[220.0,261.6,329.6],[174.6,220.0,261.6],[196.0,246.9,293.7]]
+          : [[130.8,196.0,246.9],[146.8,220.0,261.6],[110.0,164.8,220.0],[123.5,185.0,246.9]];
+        const playChord = () => {
+          const freqs = chords[step++ % chords.length];
+          const now = audioCtx.currentTime;
+          freqs.forEach((f, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type === 'calm' ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(f, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(type === 'calm' ? 0.045 : 0.03, now + 0.6);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 2.4);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 2.5);
+          });
+        };
+        playChord();
+        musicTimer = setInterval(playChord, 2600);
+      } else if (type === 'beat') {
+        const bass = [65.4, 65.4, 82.4, 65.4, 73.4, 73.4, 98.0, 82.4];
+        const playBeat = () => {
+          const now = audioCtx.currentTime;
+          const idx = step % 8;
+          step++;
+          if (idx % 2 === 0) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+            gain.gain.setValueAtTime(0.14, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          }
+          const bOsc = audioCtx.createOscillator();
+          const bGain = audioCtx.createGain();
+          bOsc.type = 'sawtooth';
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(260, now);
+          bOsc.frequency.setValueAtTime(bass[idx], now);
+          bGain.gain.setValueAtTime(0.05, now);
+          bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          bOsc.connect(filter);
+          filter.connect(bGain);
+          bGain.connect(audioCtx.destination);
+          bOsc.start(now);
+          bOsc.stop(now + 0.25);
+        };
+        playBeat();
+        musicTimer = setInterval(playBeat, 260);
+      } else if (type === 'piano') {
+        const notes = [220.0, 261.6, 329.6, 392.0, 329.6, 261.6, 196.0, 246.9, 293.7, 392.0, 293.7, 246.9];
+        const playNote = () => {
+          const now = audioCtx.currentTime;
+          const f = notes[step++ % notes.length];
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.8);
+        };
+        playNote();
+        musicTimer = setInterval(playNote, 420);
+      }
+    }
+
+    document.querySelectorAll('.m-btn[data-track]').forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (btn.dataset.track === 'off') stopMusic();
+        else startSynthMusic(btn.dataset.track);
+      });
+    });
+
+    uploadMusicBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      musicFile.click();
+    });
+
+    musicFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      ensureAudio();
+      stopMusic();
+      customAudio.src = URL.createObjectURL(file);
+      customAudio.play().catch(() => {});
+      document.querySelectorAll('.m-btn').forEach(b => b.classList.remove('active'));
+      uploadMusicBtn.classList.add('active');
+      showToast('Твой трек запущен!', '#4ade80');
+    });
+
+    musicBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    const blockHeight = 32;
+    let stack = [], debris = [], current = null;
+    let score = 0, level = 1;
+    let best = Number(localStorage.getItem('stack_best') || 0);
+    let state = 'menu';
+    let cameraY = 0, targetCameraY = 0;
+    let baseHue = Math.floor(Math.random() * 360);
+    let toastTimer = null;
+
+    bestEl.textContent = 'Рекорд: ' + best;
+
+    function showToast(text, color = '#7dd3fc') {
+      toastEl.textContent = text;
+      toastEl.style.color = color;
+      toastEl.style.opacity = '1';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, 900);
+    }
+
+    function getColor(index) {
+      return `hsl(${(baseHue + index * 10) % 360}, 65%, 56%)`;
+    }
+
+    function initGame() {
+      stack = []; debris = [];
+      score = 0; level = 1;
+      cameraY = 0; targetCameraY = 0;
+      baseHue = Math.floor(Math.random() * 360);
+      scoreEl.textContent = '0';
+      levelEl.textContent = '1';
+      const startW = Math.min(240, W * 0.62);
+      stack.push({ x: (W - startW) / 2, y: H - 200, w: startW, color: getColor(0) });
+      spawnBlock();
+    }
+
+    function spawnBlock() {
+      const prev = stack[stack.length - 1];
+      const fromLeft = stack.length % 2 === 1;
+      const speed = Math.min(11.5, 3.0 + (level - 1) * 0.75 + score * 0.08);
+      current = {
+        x: fromLeft ? -prev.w : W,
+        y: prev.y - blockHeight,
+        w: prev.w,
+        dir: fromLeft ? 1 : -1,
+        speed: speed,
+        color: getColor(stack.length)
+      };
+    }
+
+    function placeBlock() {
+      const prev = stack[stack.length - 1];
+      const diff = current.x - prev.x;
+      const absDiff = Math.abs(diff);
+
+      if (absDiff >= prev.w) {
+        debris.push({ x: current.x, y: current.y, w: current.w, color: current.color, vy: 0, vx: current.dir * 2 });
+        current = null;
+        gameOver();
+        return;
+      }
+
+      const isPerfect = absDiff <= 6;
+      playPlaceSound(isPerfect);
+
+      if (isPerfect) {
+        current.x = prev.x;
+        showToast('ИДЕАЛЬНО!', '#38bdf8');
+      } else {
+        const debrisX = diff > 0 ? prev.x + prev.w : current.x;
+        debris.push({ x: debrisX, y: current.y, w: absDiff, color: current.color, vy: -1.5, vx: diff > 0 ? 1.5 : -1.5 });
+        current.w -= absDiff;
+        if (diff < 0) current.x = prev.x;
+      }
+
+      stack.push({ x: current.x, y: current.y, w: current.w, color: current.color });
+      score++;
+      coins += 1;
+      scoreEl.textContent = score;
+
+      const newLevel = Math.floor(score / 5) + 1;
+      if (newLevel > level) {
+        level = newLevel;
+        levelEl.textContent = level;
+        showToast(`УРОВЕНЬ ${level}!`, '#facc15');
+      }
+
+      saveProgress();
+
+      if (stack.length > 5) {
+        targetCameraY = (stack.length - 5) * blockHeight;
+      }
+      spawnBlock();
+    }
+
+    function gameOver() {
+      state = 'over';
+      if (score > best) {
+        best = score;
+        localStorage.setItem('stack_best', best);
+        bestEl.textContent = 'Рекорд: ' + best;
+      }
+      hintEl.textContent = 'Башня упала! Тапни, чтобы начать заново';
+      hintEl.style.color = '#fca5a5';
+    }
+
+    function handleTap(e) {
+      if (e.target.closest('#music-bar') || e.target.closest('#top-bar') || e.target.closest('#shop-modal')) return;
+      ensureAudio();
+      e.preventDefault();
+      if (state === 'menu' || state === 'over') {
+        state = 'playing';
+        hintEl.textContent = 'Тапай, чтобы ставить блоки ровно';
+        hintEl.style.color = '#f8fafc';
+        initGame();
+        return;
+      }
+      if (state === 'playing' && current) placeBlock();
+    }
+
+    window.addEventListener('pointerdown', handleTap);
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        s.y -= s.speed;
+        if (s.y < -5) { s.y = H + 5; s.x = Math.random() * W; }
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(226, 232, 240, ${s.alpha})`;
+        ctx.fill();
+      }
+    }
+
+    function draw() {
+      drawBackground();
+      cameraY += (targetCameraY - cameraY) * 0.1;
+      ctx.save();
+      ctx.translate(0, cameraY);
+
+      for (let i = 0; i < stack.length; i++) {
+        const b = stack[i];
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, b.y, b.w, blockHeight - 1);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(b.x, b.y, b.w, 5);
+      }
+
+      if (state === 'playing' && current) {
+        current.x += current.speed * current.dir;
+        if (current.x + current.w > W + 40) current.dir = -1;
+        if (current.x < -40) current.dir = 1;
+        ctx.fillStyle = current.color;
+        ctx.fillRect(current.x, current.y, current.w, blockHeight - 1);
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(current.x, current.y, current.w, 5);
+      }
+
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.vy += 0.45;
+        d.y += d.vy;
+        d.x += d.vx;
+        ctx.fillStyle = d.color;
+        ctx.fillRect(d.x, d.y, d.w, blockHeight - 1);
+        if (d.y > H + cameraY + 200) debris.splice(i, 1);
+      }
+
+      ctx.restore();
+      requestAnimationFrame(draw);
+    }
+
+    initGame();
+    state = 'menu';
+    draw();
+  </script>
+</body>
+</html>
+
